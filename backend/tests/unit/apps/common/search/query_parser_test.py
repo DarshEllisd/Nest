@@ -231,6 +231,8 @@ class TestQueryParser:
             (r'"a\nb"', "anb"),
             ("Juice", "Juice"),
             ('Juice"Shop', 'Juice"Shop'),
+            ("(ESAPI)", "(ESAPI)"),
+            ("Café", "Café"),
             ('"Café Shop"', "Café Shop"),
             ('"😀"', "😀"),
         ],
@@ -245,6 +247,33 @@ class TestQueryParser:
             QueryParser.decode_string_value("hello world")
 
         assert error.value.error_type == "STRING_VALUE_ERROR"
+
+    @pytest.mark.parametrize(
+        "value",
+        ["(ESAPI)", "café", "C#", "AT&T", "SEDATED®", "a,b", "a:b", r"a\b", "日本語", "😀"],
+    )
+    def test_unquoted_string_value_accepts_any_visible_character(self, value):
+        """Keep unquoted string values that contain symbols or non-English letters."""
+        assert self.case_sensitive_strict_parser.parse(f"project:{value} stars:>10") == [
+            {"field": "project", "type": "string", "value": value},
+            {"field": "stars", "op": ">", "type": "number", "value": 10},
+        ]
+
+    @pytest.mark.parametrize("value", ["a\x00b", "a\x7fb", "a\x9fb", "a\ud800b"])
+    def test_unquoted_string_value_rejects_unsafe_characters(self, value):
+        """Reject control characters and lone surrogates, which the database can't store."""
+        with pytest.raises(QueryParserError) as error:
+            self.strict_parser.parse(f"project:{value}")
+
+        assert error.value.error_type == "STRING_VALUE_ERROR"
+
+    @pytest.mark.parametrize("query", ["stars:(10)", "stars:1é", "created:(2023-12-31)"])
+    def test_number_and_date_values_still_reject_symbols(self, query):
+        """Keep the stricter character set for comparisons."""
+        with pytest.raises(QueryParserError) as error:
+            self.strict_parser.parse(query)
+
+        assert error.value.error_type == "COMPARISON_ERROR"
 
     def test_case_sensitivity_toggle(self):
         query = "Author:OWASP"

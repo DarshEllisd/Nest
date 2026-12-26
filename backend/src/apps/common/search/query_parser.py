@@ -137,9 +137,11 @@ class QueryParser:
         quote_char=QUOTATION_CHAR,
     )
     UNQUOTED_VALUE = Word(alphanums + '+-.<>=/_"')
+    # Any characters except whitespace, control characters and lone surrogates.
+    UNQUOTED_STRING_VALUE = Regex(r"[^\s\x00-\x1f\x7f-\x9f\ud800-\udfff]+")
     COMPARISON_PATTERN = Group(COMPARISON_OPERATOR + UNQUOTED_VALUE)
-    DECODED_STRING_VALUE = QUOTED_VALUE_DECODED | UNQUOTED_VALUE
-    FIELD_VALUE = QUOTED_VALUE | UNQUOTED_VALUE
+    DECODED_STRING_VALUE = QUOTED_VALUE_DECODED | UNQUOTED_STRING_VALUE
+    FIELD_VALUE = QUOTED_VALUE | UNQUOTED_STRING_VALUE
 
     def __init__(
         self,

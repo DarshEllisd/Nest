@@ -38,6 +38,9 @@ class TestApplyStructuredSearch:
             ('name:"Café Shop"', "Café Shop"),
             ('name:"😀"', "😀"),
             ('name:Juice"Shop', 'Juice"Shop'),
+            ("name:(ESAPI)", "(ESAPI)"),
+            ("name:café", "café"),
+            ("name:C#", "C#"),
         ],
     )
     def test_string_search_values(self, query, expected_value, lookup):
@@ -69,6 +72,14 @@ class TestApplyStructuredSearch:
         apply_structured_search(qs, 'name:"Juice Shop" stars:>100', FIELD_SCHEMA)
 
         qs.filter.assert_called_once_with(Q(name__icontains="Juice Shop") & Q(stars_count__gt=100))
+
+    def test_unquoted_symbols_combined_with_numeric_filter(self):
+        """Keep an unquoted string filter with symbols joined to numeric conditions."""
+        qs = make_queryset()
+
+        apply_structured_search(qs, "name:(ESAPI) stars:>100", FIELD_SCHEMA)
+
+        qs.filter.assert_called_once_with(Q(name__icontains="(ESAPI)") & Q(stars_count__gt=100))
 
     def test_escaped_null_keeps_string_and_numeric_filters(self):
         """Keep the string filter when an escaped null decodes to a character."""
